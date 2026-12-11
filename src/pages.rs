@@ -64,8 +64,7 @@ pub fn settings(message: &Value) {
                 .flatten()
                 .map(text)
                 .collect();
-            issues::set_enabled(&text(&message["folder"]), repos);
-            Ok(())
+            return issues::set_enabled(&text(&message["folder"]), repos);
         }
         "add" => add(&text(&message["folder"]), &text(&message["repo"])),
         "count" => {
