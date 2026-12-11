@@ -557,8 +557,15 @@ h2 {
   white-space: nowrap;
 }
 
-.md > a:has(> .img) {
+.md > a:has(> .img, > img) {
   display: block;
   width: fit-content;
   margin-bottom: 10px;
+}
+
+.md img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
 }

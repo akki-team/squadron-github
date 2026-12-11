@@ -107,12 +107,13 @@ const IMAGE = '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" c
 const rich = (c) => {
   if (!c.html) return c.body || ''
   const doc = new DOMParser().parseFromString(c.html, 'text/html')
-  for (const img of doc.querySelectorAll('img')) {
-    const label = [icon(IMAGE, 13), img.getAttribute('alt') || T.image]
-    img.replaceWith(img.closest('a') ? h('span', { class: 'img' }, label) : h('a', { class: 'img', href: img.src }, label))
-  }
+  for (const img of doc.querySelectorAll('img')) img.replaceWith(picture({ src: img.getAttribute('src'), alt: img.getAttribute('alt') || '', width: img.getAttribute('width') || '' }))
   return [...doc.body.childNodes].map((n) => document.adoptNode(n))
 }
+const picture = ({ src, alt, width }) =>
+  state.images[src]
+    ? h('img', { src: state.images[src], alt, width: width || undefined })
+    : h('span', { class: 'img', 'data-src': src, 'data-alt': alt, 'data-width': width }, icon(IMAGE, 13), alt || T.image)
 
 const ago = (iso) => {
   const s = (Date.now() - Date.parse(iso)) / 1000
@@ -124,7 +125,7 @@ const ago = (iso) => {
 }
 const initials = (login) => (login || '').replace(/[^a-z0-9]/gi, '').slice(0, 2)
 
-const state = { list: null, closedList: null, filter: 'open', q: '', loading: true, issue: null, pulls: null, error: '', busy: false }
+const state = { list: null, closedList: null, filter: 'open', q: '', loading: true, issue: null, images: {}, pulls: null, error: '', busy: false }
 
 const send = (message) => squadron.send(message)
 
@@ -205,6 +206,7 @@ function renderList() {
 
 function openIssue(i) {
   state.issue = { ...i, thread: null }
+  state.images = {}
   state.pulls = null
   send({ type: 'open', repo: i.repo, number: i.number })
   renderIssue()
@@ -337,6 +339,11 @@ squadron.on((msg) => {
     state.busy = false
     state.issue = msg.issue
     return renderIssue()
+  }
+  if (msg.type === 'images' && state.issue && msg.number === state.issue.number) {
+    Object.assign(state.images, msg.images)
+    for (const el of issueView.querySelectorAll('[data-src]')) if (state.images[el.dataset.src]) el.replaceWith(picture(el.dataset))
+    return
   }
   if (msg.type === 'pulls') {
     state.pulls = msg.pulls

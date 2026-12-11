@@ -27,6 +27,7 @@ Issues are turned on per project, in the **Issues** section of Settings › Exte
 ## What it asks Squadron for
 
 - HTTPS requests to `api.github.com`, GitHub's API.
+- HTTPS requests to `private-user-images.githubusercontent.com`, `user-images.githubusercontent.com` and `camo.githubusercontent.com`, to show the images of an issue and its comments in the Issues panel.
 - Running `gh`, the GitHub CLI: the extension only runs `gh api`, to reach GitHub with the CLI's sign in when no account can.
 - Running `git`, only `git remote get-url origin` and `git branch --show-current` in a project or an agent folder, to know its GitHub repository and the branch whose pull request replaces the issue on an agent.
 - Reading the agents and their projects, to show which agent works on an issue, and showing an agent, for **Go to agent**.

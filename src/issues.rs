@@ -2,7 +2,7 @@ use crate::api;
 use crate::reads::{self, Repo};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
-use squadron_extension_api::{Agent, host};
+use squadron_extension_api::{Agent, Request, host};
 use std::collections::BTreeMap;
 
 pub const ITEM: &str = "issues";
@@ -302,6 +302,79 @@ pub fn detail(slug: &str, number: u64) -> Result<Value, String> {
     })
 }
 
+const IMAGE_HOSTS: [&str; 3] = [
+    "https://private-user-images.githubusercontent.com/",
+    "https://user-images.githubusercontent.com/",
+    "https://camo.githubusercontent.com/",
+];
+
+fn image_urls(issue: &Value) -> Vec<String> {
+    let thread = issue["thread"].as_array().into_iter().flatten();
+    let mut urls: Vec<String> = std::iter::once(issue)
+        .chain(thread)
+        .filter_map(|v| v["html"].as_str())
+        .flat_map(|html| html.split("<img ").skip(1))
+        .filter_map(|tag| {
+            tag.split_once(" src=\"")?
+                .1
+                .split_once('"')
+                .map(|(src, _)| src.replace("&amp;", "&"))
+        })
+        .filter(|src| IMAGE_HOSTS.iter().any(|host| src.starts_with(host)))
+        .collect();
+    urls.dedup();
+    urls
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let n = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |n, (i, b)| n | (*b as u32) << (16 - 8 * i));
+        for i in 0..4 {
+            out.push(if i <= chunk.len() {
+                ALPHABET[(n >> (18 - 6 * i) & 63) as usize] as char
+            } else {
+                '='
+            });
+        }
+    }
+    out
+}
+
+pub fn images(issue: &Value) -> Value {
+    image_urls(issue)
+        .into_iter()
+        .filter_map(|url| {
+            let request = Request {
+                method: "GET".into(),
+                url: url.clone(),
+                headers: vec![("User-Agent".into(), "squadron-github".into())],
+                body: None,
+            };
+            let found = host::fetch_bytes(&request)
+                .ok()
+                .filter(|r| r.status == 200)?;
+            let kind = found
+                .headers
+                .iter()
+                .find(|(name, _)| name.eq_ignore_ascii_case("content-type"))?
+                .1
+                .clone();
+            kind.starts_with("image/").then(|| {
+                (
+                    url,
+                    json!(format!("data:{kind};base64,{}", base64(&found.body))),
+                )
+            })
+        })
+        .collect::<serde_json::Map<_, _>>()
+        .into()
+}
+
 pub fn pulls(slug: &str) -> Result<Value, String> {
     reads::on_slug(slug, |repo| {
         let found = api::rest(
@@ -596,6 +669,29 @@ pub fn tool(name: &str, input: &str, agent: Option<Agent>) -> Result<String, Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn encodes_base64() {
+        assert_eq!(base64(b"Man"), "TWFu");
+        assert_eq!(base64(b"Ma"), "TWE=");
+        assert_eq!(base64(b"M"), "TQ==");
+        assert_eq!(base64(b""), "");
+    }
+
+    #[test]
+    fn finds_the_github_images_of_an_issue_and_its_comments() {
+        let issue = json!({
+            "html": "<p><a href=\"x\"><img width=\"3\" alt=\"image\" src=\"https://private-user-images.githubusercontent.com/1/a.png?jwt=j&amp;x=1\" style=\"\"></a><img src=\"https://evil.example/b.png\"></p>",
+            "thread": [{ "html": "<img alt=\"\" src=\"https://camo.githubusercontent.com/c\">" }, { "html": null }]
+        });
+        assert_eq!(
+            image_urls(&issue),
+            [
+                "https://private-user-images.githubusercontent.com/1/a.png?jwt=j&x=1",
+                "https://camo.githubusercontent.com/c"
+            ]
+        );
+    }
 
     #[test]
     fn reads_a_graphql_issue_like_a_rest_one() {

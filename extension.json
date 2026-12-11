@@ -10,7 +10,7 @@
   },
   "logo": "logo.svg",
   "wasm": "target/wasm32-wasip2/release/github.wasm",
-  "permissions": { "network": ["api.github.com"], "exec": ["gh", "git"], "agents": ["read", "show"] },
+  "permissions": { "network": ["api.github.com", "private-user-images.githubusercontent.com", "user-images.githubusercontent.com", "camo.githubusercontent.com"], "exec": ["gh", "git"], "agents": ["read", "show"] },
   "contributes": {
     "accounts": {
       "label": { "en": "GitHub account", "fr": "Compte GitHub" },
