@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.6.1 · 2026-12-11
+
+- Le panneau Issues s’ouvre bien plus vite quand un projet suit plusieurs dépôts
+- Réglages des issues : choisir un dépôt garde votre recherche, Entrée ajoute le premier résultat, et l’ajout ne recharge plus tous les projets
+
 ## 0.6.0 · 2026-12-11
 
 - Squadron peut publier un rapport de bug depuis Réglages › Dépannage directement en issue sur son dépôt GitHub, avec votre compte GitHub ou la CLI GitHub

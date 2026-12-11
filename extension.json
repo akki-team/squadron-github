@@ -1,6 +1,6 @@
 {
   "id": "github",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "api": 1,
   "squadron": ">=0.84.0",
   "name": { "en": "GitHub", "fr": "GitHub" },
