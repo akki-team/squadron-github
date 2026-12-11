@@ -286,13 +286,14 @@ pub fn counts() {
 pub fn detail(slug: &str, number: u64) -> Result<Value, String> {
     reads::on_slug(slug, |repo| {
         let path = format!("/repos/{}/issues/{number}", repo.slug());
-        let found = api::rest(&repo.via, &path)?;
-        let comments = api::every(&repo.via, &format!("{path}/comments"))?;
+        let found = api::rest_as(&repo.via, &path, api::FULL)?;
+        let comments = api::every_as(&repo.via, &format!("{path}/comments"), api::FULL)?;
         let mut issue = issue_of(slug, &found);
+        issue["html"] = found["body_html"].clone();
         issue["me"] = json!(login(repo));
         issue["thread"] = comments
             .iter()
-            .map(|c| json!({ "author": c["user"]["login"], "created": c["created_at"], "body": c["body"] }))
+            .map(|c| json!({ "author": c["user"]["login"], "created": c["created_at"], "body": c["body"], "html": c["body_html"] }))
             .collect();
         if let Some(agent) = agent_rows().remove(&(slug.to_lowercase(), number)) {
             issue["agent"] = agent;

@@ -4,6 +4,8 @@ use squadron_extension_api::{Request, Response, host};
 
 const API: &str = "https://api.github.com";
 const PAGES: usize = 10;
+const JSON: &str = "application/vnd.github+json";
+pub const FULL: &str = "application/vnd.github.full+json";
 pub const GH: &str = "gh";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -74,6 +76,16 @@ fn endpoint(path: &str) -> &str {
 }
 
 fn request(method: &str, url: &str, account: &str, body: Option<String>) -> Request {
+    request_as(method, url, account, body, JSON)
+}
+
+fn request_as(
+    method: &str,
+    url: &str,
+    account: &str,
+    body: Option<String>,
+    accept: &str,
+) -> Request {
     let url = if url.starts_with("https://") {
         url.to_string()
     } else {
@@ -87,7 +99,7 @@ fn request(method: &str, url: &str, account: &str, body: Option<String>) -> Requ
                 "Authorization".into(),
                 format!("Bearer {{{{{account}.token}}}}"),
             ),
-            ("Accept".into(), "application/vnd.github+json".into()),
+            ("Accept".into(), accept.into()),
             ("X-GitHub-Api-Version".into(), "2022-11-28".into()),
             ("User-Agent".into(), "squadron-github".into()),
         ],
@@ -96,7 +108,11 @@ fn request(method: &str, url: &str, account: &str, body: Option<String>) -> Requ
 }
 
 pub fn get(account: &str, path: &str) -> Result<Response, String> {
-    host::fetch(&request("GET", path, account, None))
+    get_as(account, path, JSON)
+}
+
+fn get_as(account: &str, path: &str, accept: &str) -> Result<Response, String> {
+    host::fetch(&request_as("GET", path, account, None, accept))
 }
 
 pub fn denied(error: &str) -> bool {
@@ -167,9 +183,14 @@ fn parsed(path: &str, out: &str) -> Value {
 }
 
 pub fn rest(via: &Via, path: &str) -> Result<Value, String> {
+    rest_as(via, path, JSON)
+}
+
+pub fn rest_as(via: &Via, path: &str, accept: &str) -> Result<Value, String> {
+    let header = format!("Accept: {accept}");
     match via {
-        Via::Account(account) => answer(get(account, path)?),
-        Via::Gh => match gh(&["api", endpoint(path)], None)? {
+        Via::Account(account) => answer(get_as(account, path, accept)?),
+        Via::Gh => match gh(&["api", "-H", &header, endpoint(path)], None)? {
             (true, out, _) => Ok(parsed(path, &out)),
             (false, out, err) => Err(gh_failure(&err, &out)),
         },
@@ -231,12 +252,28 @@ pub fn next_page(headers: &[(String, String)]) -> Option<String> {
 }
 
 pub fn every(via: &Via, path: &str) -> Result<Vec<Value>, String> {
+    every_as(via, path, JSON)
+}
+
+pub fn every_as(via: &Via, path: &str, accept: &str) -> Result<Vec<Value>, String> {
     let sep = if path.contains('?') { '&' } else { '?' };
     let mut url = format!("{path}{sep}per_page=100");
+    let header = format!("Accept: {accept}");
     let account = match via {
         Via::Account(account) => account,
         Via::Gh => {
-            return match gh(&["api", endpoint(&url), "--paginate", "--jq", ".[]"], None)? {
+            return match gh(
+                &[
+                    "api",
+                    "-H",
+                    &header,
+                    endpoint(&url),
+                    "--paginate",
+                    "--jq",
+                    ".[]",
+                ],
+                None,
+            )? {
                 (true, out, _) => {
                     let lines: Vec<&str> = out.lines().filter(|l| !l.trim().is_empty()).collect();
                     let found: Vec<Value> = lines
@@ -258,7 +295,7 @@ pub fn every(via: &Via, path: &str) -> Result<Vec<Value>, String> {
     };
     let mut found = Vec::new();
     for _ in 0..PAGES {
-        let response = get(account, &url)?;
+        let response = get_as(account, &url, accept)?;
         let next = next_page(&response.headers);
         found.extend(answer(response)?.as_array().cloned().unwrap_or_default());
         match next {
