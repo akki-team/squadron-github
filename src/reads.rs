@@ -2,6 +2,7 @@ use crate::api;
 use crate::pulls::{self, FIELDS, Found};
 use serde_json::{Value, json};
 use squadron_extension_api::forge::{Lists, Numbered, Person, Pull, Remark, Run};
+use squadron_extension_api::host;
 use std::collections::BTreeMap;
 
 pub struct Repo {
@@ -21,6 +22,41 @@ pub fn owner_and_name(
             .map(|(o, n)| (o.to_string(), n.to_string()))
             .ok_or_else(|| format!("{repo} is not a GitHub repository.")),
     }
+}
+
+pub fn on<T>(
+    owner: &str,
+    name: &str,
+    work: impl Fn(&Repo) -> Result<T, String>,
+) -> Result<T, String> {
+    let key = format!("owner:{}", owner.to_lowercase());
+    let known = host::state_get(&key);
+    let mut last = String::new();
+    for via in api::ordered(api::ways()?, known.clone()) {
+        let repo = Repo {
+            via: via.clone(),
+            owner: owner.to_string(),
+            name: name.to_string(),
+        };
+        match work(&repo) {
+            Ok(found) => {
+                if known.as_deref() != Some(via.key()) {
+                    host::state_set(&key, Some(via.key()));
+                }
+                return Ok(found);
+            }
+            Err(error) if api::denied(&error) => last = error,
+            Err(error) => return Err(error),
+        }
+    }
+    Err(last)
+}
+
+pub fn on_slug<T>(slug: &str, work: impl Fn(&Repo) -> Result<T, String>) -> Result<T, String> {
+    let (owner, name) = slug
+        .split_once('/')
+        .ok_or_else(|| format!("{slug} is not a GitHub repository."))?;
+    on(owner, name, work)
 }
 
 impl Repo {

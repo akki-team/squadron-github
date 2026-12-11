@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.5.0 · 2026-12-11
+
+- Les issues GitHub, activées projet par projet dans Réglages › Extensions › GitHub : un bouton Issues ouvre les issues du dépôt du projet, celles qui vous sont assignées en premier
+- Lire une issue et ses commentaires, la commenter, y lier une pull request, vous l’assigner, la fermer ou la rouvrir depuis le panneau
+- Donner une issue à un agent : Nouvel agent s’ouvre lié à l’issue, et la pull request de l’agent remplace l’issue sur sa carte dès qu’elle est ouverte
+- Les agents peuvent lister, lire, commenter et fermer les issues de leur projet avec les outils github_issues, github_issue, github_comment et github_close
+
 ## 0.4.1 · 2026-11-23
 
 - Une pull request que vous avez déjà relue garde votre verdict dans la liste à relire, au lieu d’apparaître comme en attente de vous tant que la recherche de GitHub vous compte encore parmi les relecteurs demandés

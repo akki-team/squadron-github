@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 · 2026-12-11
+
+- GitHub issues, turned on per project in Settings › Extensions › GitHub: an Issues button opens the issues of the project's repository, with those assigned to you first
+- Read an issue and its comments, comment it, link a pull request, assign it to yourself, close or reopen it from the panel
+- Give an issue to an agent: New agent opens linked to it, and the agent's pull request replaces the issue on its card once it is open
+- Agents can list, read, comment and close the issues of their project with the github_issues, github_issue, github_comment and github_close tools
+
 ## 0.4.1 · 2026-11-23
 
 - A pull request you already reviewed keeps your verdict in the list to review, instead of showing as waiting for you while GitHub's search still lists you as requested
