@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.7.0 · 2026-12-11
+
+- Le panneau Issues affiche la description et les commentaires d’une issue mis en forme comme sur GitHub : titres, listes, code, liens et images
+- L’extension redemande son accès réseau : elle charge maintenant les images des issues depuis GitHub
+
 ## 0.6.1 · 2026-12-11
 
 - Le panneau Issues s’ouvre bien plus vite quand un projet suit plusieurs dépôts

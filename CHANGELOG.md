@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 · 2026-12-11
+
+- The Issues panel shows the description and comments of an issue formatted as on GitHub: headings, lists, code, links and images
+- The extension asks again for its network access: it now loads the images of issues from GitHub
+
 ## 0.6.1 · 2026-12-11
 
 - The Issues panel opens much faster when a project follows several repositories
