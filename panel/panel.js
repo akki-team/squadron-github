@@ -19,6 +19,7 @@ const T = fr
       noRepo: 'Ce projet n’a pas de remote GitHub.',
       back: 'Retour à la liste',
       onGitHub: 'Ouvrir sur GitHub',
+      image: 'Image',
       stOpen: 'Ouverte',
       stClosed: 'Fermée',
       assignTo: (who) => `assignée à ${who}`,
@@ -56,6 +57,7 @@ const T = fr
       noRepo: 'This project has no GitHub remote.',
       back: 'Back to the list',
       onGitHub: 'Open on GitHub',
+      image: 'Image',
       stOpen: 'Open',
       stClosed: 'Closed',
       assignTo: (who) => `assigned to ${who}`,
@@ -100,6 +102,18 @@ const PULL = '<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle
 const PERSONA = '<path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z"/><circle cx="12" cy="10.2" r="2.2"/><path d="M7.8 16.2c.9-1.8 2.4-2.7 4.2-2.7s3.3.9 4.2 2.7"/>'
 const BACK = '<path d="M19 12H5M11 6l-6 6 6 6"/>'
 const EXTERNAL = '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'
+const IMAGE = '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 9"/>'
+
+const rich = (c) => {
+  if (!c.html) return c.body || ''
+  const doc = new DOMParser().parseFromString(c.html, 'text/html')
+  for (const img of doc.querySelectorAll('img')) img.replaceWith(picture({ src: img.getAttribute('src'), alt: img.getAttribute('alt') || '', width: img.getAttribute('width') || '' }))
+  return [...doc.body.childNodes].map((n) => document.adoptNode(n))
+}
+const picture = ({ src, alt, width }) =>
+  state.images[src]
+    ? h('img', { src: state.images[src], alt, width: width || undefined })
+    : h('span', { class: 'img', 'data-src': src, 'data-alt': alt, 'data-width': width }, icon(IMAGE, 13), alt || T.image)
 
 const ago = (iso) => {
   const s = (Date.now() - Date.parse(iso)) / 1000
@@ -111,7 +125,7 @@ const ago = (iso) => {
 }
 const initials = (login) => (login || '').replace(/[^a-z0-9]/gi, '').slice(0, 2)
 
-const state = { list: null, closedList: null, filter: 'open', q: '', loading: true, issue: null, pulls: null, error: '', busy: false }
+const state = { list: null, closedList: null, filter: 'open', q: '', loading: true, issue: null, images: {}, pulls: null, error: '', busy: false }
 
 const send = (message) => squadron.send(message)
 
@@ -192,6 +206,7 @@ function renderList() {
 
 function openIssue(i) {
   state.issue = { ...i, thread: null }
+  state.images = {}
   state.pulls = null
   send({ type: 'open', repo: i.repo, number: i.number })
   renderIssue()
@@ -267,13 +282,13 @@ function renderIssue() {
       i.me && h('button', { class: 'ghost', disabled: state.busy, onclick: act({ type: 'assign', on: !mine }) }, mine ? T.unassignMe : T.assignMe),
       h('button', { class: 'ghost', disabled: state.busy, onclick: act({ type: 'state', closed: !closed }) }, closed ? T.reopen : T.close),
     ),
-    h('div', { class: 'prose body' }, i.body ? i.body : h('span', { class: 'note' }, T.noBody)),
+    h('div', { class: `prose body${i.html ? ' md' : ''}` }, i.thread === null ? '' : i.body ? rich(i) : h('span', { class: 'note' }, T.noBody)),
     h(
       'div',
       { class: 'thread' },
       i.thread === null
         ? h('p', { class: 'note' }, T.loading)
-        : i.thread.map((c) => h('div', { class: 'cmt' }, h('span', { class: 'av' }, initials(c.author)), h('div', {}, h('div', { class: 'who' }, h('b', {}, c.author), ` · ${ago(c.created)}`), h('div', { class: 'prose' }, c.body || '')))),
+        : i.thread.map((c) => h('div', { class: 'cmt' }, h('span', { class: 'av' }, initials(c.author)), h('div', {}, h('div', { class: 'who' }, h('b', {}, c.author), ` · ${ago(c.created)}`), h('div', { class: `prose${c.html ? ' md' : ''}` }, rich(c))))),
     ),
     h(
       'div',
@@ -324,6 +339,11 @@ squadron.on((msg) => {
     state.busy = false
     state.issue = msg.issue
     return renderIssue()
+  }
+  if (msg.type === 'images' && state.issue && msg.number === state.issue.number) {
+    Object.assign(state.images, msg.images)
+    for (const el of issueView.querySelectorAll('[data-src]')) if (state.images[el.dataset.src]) el.replaceWith(picture(el.dataset))
+    return
   }
   if (msg.type === 'pulls') {
     state.pulls = msg.pulls

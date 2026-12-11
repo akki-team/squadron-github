@@ -22,7 +22,12 @@ fn panel_answer(agent: Option<Agent>, kind: &str, m: &Value) -> Result<(), Strin
     let repo = text(&m["repo"]);
     let number = m["number"].as_u64().unwrap_or_default();
     let issue = |repo: &str| -> Result<(), String> {
-        post(json!({ "type": "issue", "issue": issues::detail(repo, number)? }));
+        let found = issues::detail(repo, number)?;
+        post(json!({ "type": "issue", "issue": found }));
+        let images = issues::images(&found);
+        if images.as_object().is_some_and(|m| !m.is_empty()) {
+            post(json!({ "type": "images", "number": number, "images": images }));
+        }
         Ok(())
     };
     match kind {
