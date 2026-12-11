@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 · 2026-12-11
+
+- The Issues panel opens much faster when a project follows several repositories
+- Issues settings: picking a repository keeps your search, Enter adds the first match, and adding one no longer reloads every project
+
 ## 0.6.0 · 2026-12-11
 
 - Squadron can post a bug report from Settings › Troubleshooting straight to its GitHub repository as an issue, with your GitHub account or the GitHub CLI
