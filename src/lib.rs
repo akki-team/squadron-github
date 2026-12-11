@@ -3,9 +3,11 @@ use squadron_extension_api::forge::{
     self, BranchArgs, CreateArgs, Input, MergeArgs, NoArgs, NumberArgs, PostArgs, ReplyArgs,
     ResolveArgs, UpdateArgs,
 };
-use squadron_extension_api::{Account, Extension, host, squadron_extension};
+use squadron_extension_api::{Account, Agent, Extension, squadron_extension};
 
 mod api;
+mod issues;
+mod pages;
 mod pulls;
 mod reads;
 mod writes;
@@ -24,30 +26,37 @@ where
 {
     let asked: Input<A> = forge::input(input)?;
     let (owner, name) = reads::owner_and_name(&asked.repo, &asked.groups)?;
-    let key = format!("owner:{}", owner.to_lowercase());
-    let known = host::state_get(&key);
-    let mut last = String::new();
-    for via in api::ordered(api::ways()?, known.clone()) {
-        let repo = Repo {
-            via: via.clone(),
-            owner: owner.clone(),
-            name: name.clone(),
-        };
-        match work(&repo, &asked.args) {
-            Ok(found) => {
-                if known.as_deref() != Some(via.key()) {
-                    host::state_set(&key, Some(via.key()));
-                }
-                return forge::answer(&found);
-            }
-            Err(error) if api::denied(&error) => last = error,
-            Err(error) => return Err(error),
-        }
-    }
-    Err(last)
+    forge::answer(&reads::on(&owner, &name, |repo| work(repo, &asked.args))?)
 }
 
 impl Extension for GitHub {
+    fn on_event(name: String, agent: Option<Agent>, data: String) {
+        let data: Value = serde_json::from_str(&data).unwrap_or_default();
+        match name.as_str() {
+            "started" => {
+                issues::show_item();
+                issues::counts();
+            }
+            "agent.done" => {
+                if let Some(agent) = agent {
+                    issues::follow(&agent);
+                }
+            }
+            "panel.message" if data["panel"] == issues::PANEL => {
+                pages::panel(agent, &data["message"]);
+            }
+            "settings.message" => pages::settings(&data["message"]),
+            "new-agent.started" | "new-agent.closed" => {
+                issues::draft_ended(data["draft"].as_str().unwrap_or_default(), agent.as_ref());
+            }
+            _ => {}
+        }
+    }
+
+    fn call_tool(name: String, input: String, agent: Option<Agent>) -> Result<String, String> {
+        issues::tool(&name, &input, agent).map_err(api::plain)
+    }
+
     fn check_account(account: Account) -> Result<String, String> {
         let me = api::get(&account.id, "/user")?;
         match me.status {

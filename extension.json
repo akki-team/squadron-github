@@ -1,16 +1,16 @@
 {
   "id": "github",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "api": 1,
-  "squadron": ">=0.56.0",
+  "squadron": ">=0.84.0",
   "name": { "en": "GitHub", "fr": "GitHub" },
   "description": {
-    "en": "Pull requests and GitHub Actions runs of your GitHub projects in Squadron: review, comment, merge",
-    "fr": "Les pull requests et les runs GitHub Actions de vos projets GitHub dans Squadron : relire, commenter, fusionner"
+    "en": "Pull requests, GitHub Actions runs and issues of your GitHub projects in Squadron: review, comment, merge, give an issue to an agent",
+    "fr": "Les pull requests, les runs GitHub Actions et les issues de vos projets GitHub dans Squadron : relire, commenter, fusionner, donner une issue à un agent"
   },
   "logo": "logo.svg",
   "wasm": "target/wasm32-wasip2/release/github.wasm",
-  "permissions": { "network": ["api.github.com"], "exec": ["gh"] },
+  "permissions": { "network": ["api.github.com"], "exec": ["gh", "git"], "agents": ["read", "show"] },
   "contributes": {
     "accounts": {
       "label": { "en": "GitHub account", "fr": "Compte GitHub" },
@@ -21,8 +21,8 @@
           "label": { "en": "Personal access token", "fr": "Jeton d’accès personnel" },
           "kind": "secret",
           "hint": {
-            "en": "Create a fine-grained token for the owner of your repositories, one account per owner",
-            "fr": "Créer un jeton à grain fin pour le propriétaire de vos dépôts, un compte par propriétaire"
+            "en": "Create a fine-grained token for the owner of your repositories, one account per owner. Issues need the Issues permission in read and write",
+            "fr": "Créer un jeton à grain fin pour le propriétaire de vos dépôts, un compte par propriétaire. Les issues demandent la permission Issues en lecture et écriture"
           },
           "url": "https://github.com/settings/personal-access-tokens/new"
         }
@@ -40,8 +40,74 @@
           "kind": "toggle",
           "default": true
         }
-      ]
+      ],
+      "page": "settings/index.html",
+      "title": { "en": "Issues", "fr": "Issues" }
     },
+    "panels": [{ "id": "issues", "title": { "en": "Issues", "fr": "Issues" }, "page": "panel/index.html" }],
+    "items": [
+      {
+        "slot": "agent.tools",
+        "id": "issues",
+        "label": { "en": "Issues", "fr": "Issues" },
+        "hint": { "en": "The GitHub issues of this project", "fr": "Les issues GitHub de ce projet" },
+        "icon": "logo",
+        "projects": "opt-in",
+        "action": { "panel.open": "issues" }
+      }
+    ],
+    "tools": [
+      {
+        "name": "issues",
+        "description": "Lists the open (or closed) GitHub issues of this project's repository, with their labels and assignees.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "repo": { "type": "string", "description": "owner/name, when it is not the project's GitHub remote." },
+            "closed": { "type": "boolean", "description": "true for the closed issues." }
+          }
+        }
+      },
+      {
+        "name": "issue",
+        "description": "Reads a GitHub issue of this project: title, state, labels, description and comments, as markdown.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "number": { "type": "integer", "description": "The issue number, like 209." },
+            "repo": { "type": "string", "description": "owner/name, when it is not the project's GitHub remote." }
+          },
+          "required": ["number"]
+        }
+      },
+      {
+        "name": "comment",
+        "description": "Comments on a GitHub issue of this project: a question, progress, or the link to the pull request that fixes it.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "number": { "type": "integer", "description": "The issue number, like 209." },
+            "body": { "type": "string", "description": "The comment, in GitHub markdown." },
+            "repo": { "type": "string", "description": "owner/name, when it is not the project's GitHub remote." }
+          },
+          "required": ["number", "body"]
+        }
+      },
+      {
+        "name": "close",
+        "description": "Closes a GitHub issue of this project as completed, or reopens it, with an optional comment posted first.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "number": { "type": "integer", "description": "The issue number, like 209." },
+            "comment": { "type": "string", "description": "A comment to post before closing." },
+            "reopen": { "type": "boolean", "description": "true to reopen the issue instead." },
+            "repo": { "type": "string", "description": "owner/name, when it is not the project's GitHub remote." }
+          },
+          "required": ["number"]
+        }
+      }
+    ],
     "forge": {
       "remotes": ["^github\\.com/(?<owner>[A-Za-z0-9_.-]+)/(?<name>[A-Za-z0-9_.-]+)$"],
       "links": ["https?://(?:www\\.)?github\\.com/(?<owner>[A-Za-z0-9_.-]+)/(?<name>[A-Za-z0-9_.-]+)/pull/(?<number>[0-9]+)"],
