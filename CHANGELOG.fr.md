@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.6.0 · 2026-12-11
+
+- Squadron peut publier un rapport de bug depuis Réglages › Dépannage directement en issue sur son dépôt GitHub, avec votre compte GitHub ou la CLI GitHub
+
 ## 0.5.0 · 2026-12-11
 
 - Les issues GitHub, activées projet par projet dans Réglages › Extensions › GitHub : un bouton Issues ouvre les issues du dépôt du projet, celles qui vous sont assignées en premier
