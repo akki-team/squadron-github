@@ -100,6 +100,9 @@ impl Extension for GitHub {
             "merge" => on_repo(&input, |repo, args: &MergeArgs| writes::merge(repo, args)),
             "update" => on_repo(&input, |repo, args: &UpdateArgs| writes::update(repo, args)),
             "create" => on_repo(&input, |repo, args: &CreateArgs| writes::create(repo, args)),
+            "issue" => on_repo(&input, |repo, args: &writes::IssueArgs| {
+                writes::issue(repo, args)
+            }),
             _ => Err(forge::unsupported(&call)),
         }
     }

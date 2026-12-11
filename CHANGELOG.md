@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0 · 2026-12-11
+
+- Squadron can post a bug report from Settings › Troubleshooting straight to its GitHub repository as an issue, with your GitHub account or the GitHub CLI
+
 ## 0.5.0 · 2026-12-11
 
 - GitHub issues, turned on per project in Settings › Extensions › GitHub: an Issues button opens the issues of the project's repository, with those assigned to you first

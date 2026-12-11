@@ -1,5 +1,6 @@
 use crate::reads::Repo;
 use crate::{api, pulls};
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use squadron_extension_api::forge::{
     self, CreateArgs, Draft, MergeArgs, PostArgs, Posted, Pull, ReplyArgs, ResolveArgs, UpdateArgs,
@@ -216,9 +217,50 @@ pub fn create(repo: &Repo, args: &CreateArgs) -> Result<Pull, String> {
     Ok(crate::reads::numbered(repo, number).map_or_else(|_| created(&found), |n| n.pull))
 }
 
+#[derive(Default, Deserialize)]
+pub struct IssueArgs {
+    pub title: String,
+    pub body: String,
+}
+
+pub fn filing(args: &IssueArgs) -> Value {
+    json!({ "title": args.title, "body": args.body })
+}
+
+pub fn filed(found: &Value) -> Result<Value, String> {
+    let Some(number) = found["number"].as_u64() else {
+        return Err("GitHub opened no issue.".into());
+    };
+    Ok(json!({ "number": number, "url": found["html_url"].as_str().unwrap_or_default() }))
+}
+
+pub fn issue(repo: &Repo, args: &IssueArgs) -> Result<Value, String> {
+    let path = format!("/repos/{}/issues", repo.slug());
+    filed(&api::send(&repo.via, "POST", &path, &filing(args))?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn files_the_title_and_body_and_answers_the_number_and_url() {
+        let asked: squadron_extension_api::forge::Input<IssueArgs> =
+            squadron_extension_api::forge::input(
+                r#"{"repo":"github.com/akki-team/squadron","args":{"title":"Crash","body":"Steps"}}"#,
+            )
+            .unwrap();
+        assert_eq!(
+            filing(&asked.args),
+            json!({ "title": "Crash", "body": "Steps" })
+        );
+        let found = json!({ "number": 412, "html_url": "https://github.com/akki-team/squadron/issues/412", "title": "Crash" });
+        assert_eq!(
+            filed(&found).unwrap(),
+            json!({ "number": 412, "url": "https://github.com/akki-team/squadron/issues/412" })
+        );
+        assert_eq!(filed(&json!({})).unwrap_err(), "GitHub opened no issue.");
+    }
 
     fn draft(path: &str, line: u32, removed: bool, body: &str) -> Draft {
         Draft {
