@@ -103,12 +103,15 @@ function chip(p, repo, s) {
 function combo(p) {
   const key = p.folder
   const open = ui.open === key
+  const q = ui.q.trim()
+  const known = [...new Set(state.projects.map((x) => x.remote).filter(Boolean))].filter((r) => !p.repos.some((x) => same(x, r)) && (!q || has(q, r)))
   const add = (repo) => {
-    ui.q = ''
     ui.focus = key
-    if (!repo.trim()) return
-    if (state.projects.some((x) => x.remote && same(x.remote, repo))) setRepos(p, [...p.repos, state.projects.find((x) => x.remote && same(x.remote, repo)).remote])
-    else squadron.send({ type: 'add', folder: p.folder, repo: repo.trim() })
+    if (!repo) return
+    const remote = state.projects.find((x) => x.remote && same(x.remote, repo))?.remote
+    if (remote) return setRepos(p, [...p.repos, remote])
+    ui.q = ''
+    squadron.send({ type: 'add', folder: p.folder, repo })
     render()
   }
   const input = h('input', {
@@ -128,7 +131,7 @@ function combo(p) {
     oninput: (e) => ((ui.q = e.target.value), (ui.focus = key), render()),
     onkeydown: (e) => {
       if (e.key === 'Escape') e.target.blur()
-      if (e.key === 'Enter') add(ui.q)
+      if (e.key === 'Enter') add(known.find((r) => same(r, q)) || (q.includes('/') ? q : known[0] || ''))
     },
     onblur: () =>
       setTimeout(() => {
@@ -140,8 +143,6 @@ function combo(p) {
       }, 0),
   })
   if (!open) return h('div', { class: 'combo' }, input)
-  const q = ui.q.trim()
-  const known = [...new Set(state.projects.map((x) => x.remote).filter(Boolean))].filter((r) => !p.repos.some((x) => same(x, r)) && (!q || has(q, r)))
   return h(
     'div',
     { class: 'combo' },
