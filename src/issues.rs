@@ -151,32 +151,97 @@ fn agent_rows() -> BTreeMap<(String, u64), Value> {
         .collect()
 }
 
+const ISSUE_FIELDS: &str = "number title url state body createdAt author { login } labels(first: 20) { nodes { name } } assignees(first: 20) { nodes { login } } comments { totalCount }";
+
+fn rest_shape(v: &Value) -> Value {
+    json!({
+        "number": v["number"],
+        "title": v["title"],
+        "html_url": v["url"],
+        "state": v["state"].as_str().unwrap_or_default().to_lowercase(),
+        "body": v["body"],
+        "created_at": v["createdAt"],
+        "user": v["author"],
+        "labels": v["labels"]["nodes"],
+        "assignees": v["assignees"]["nodes"],
+        "comments": v["comments"]["totalCount"],
+    })
+}
+
+fn issues_of(
+    repo: &Repo,
+    names: &[String],
+    closed: bool,
+) -> Result<(String, BTreeMap<String, Vec<Value>>), String> {
+    let (states, first) = if closed {
+        ("CLOSED", 50)
+    } else {
+        ("OPEN", 100)
+    };
+    let fields: String = names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            format!(
+                "r{i}: repository(owner: {}, name: {}) {{ issues(states: {states}, first: {first}, orderBy: {{field: UPDATED_AT, direction: DESC}}) {{ pageInfo {{ hasNextPage }} nodes {{ {ISSUE_FIELDS} }} }} }} ",
+                json!(repo.owner),
+                json!(name)
+            )
+        })
+        .collect();
+    let data = api::graphql(
+        &repo.via,
+        &format!("query {{ viewer {{ login }} {fields}}}"),
+        json!({}),
+    )?;
+    let mut found = BTreeMap::new();
+    for (i, name) in names.iter().enumerate() {
+        let slug = format!("{}/{name}", repo.owner);
+        let issues = &data[format!("r{i}")]["issues"];
+        let rows = if !closed && issues["pageInfo"]["hasNextPage"] == true {
+            api::every(
+                &repo.via,
+                &format!("/repos/{slug}/issues?state=open&sort=updated"),
+            )?
+            .into_iter()
+            .filter(|v| v["pull_request"].is_null())
+            .collect()
+        } else {
+            issues["nodes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(rest_shape)
+                .collect()
+        };
+        found.insert(slug, rows);
+    }
+    let me = data["viewer"]["login"].as_str().unwrap_or_default();
+    Ok((me.to_string(), found))
+}
+
 pub fn list(folder: &str, closed: bool) -> Result<Value, String> {
     let repos = repos_of(folder);
     let agents = agent_rows();
-    let mut me = String::new();
-    let mut issues = Vec::new();
+    let mut owners: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for slug in &repos {
-        let (who, found) = reads::on_slug(slug, |repo| {
-            let path = format!(
-                "/repos/{}/issues?state={}&sort=updated",
-                repo.slug(),
-                if closed { "closed" } else { "open" }
-            );
-            let found = if closed {
-                api::rest(&repo.via, &format!("{path}&per_page=50"))?
-                    .as_array()
-                    .cloned()
-                    .unwrap_or_default()
-            } else {
-                api::every(&repo.via, &path)?
-            };
-            Ok((login(repo), found))
-        })?;
+        let (owner, name) = slug
+            .split_once('/')
+            .ok_or_else(|| format!("{slug} is not a GitHub repository."))?;
+        owners.entry(owner.into()).or_default().push(name.into());
+    }
+    let mut me = String::new();
+    let mut by_repo = BTreeMap::new();
+    for (owner, names) in &owners {
+        let (who, found) = reads::on(owner, &names[0], |repo| issues_of(repo, names, closed))?;
         if me.is_empty() {
             me = who;
         }
-        for v in found.iter().filter(|v| v["pull_request"].is_null()) {
+        by_repo.extend(found);
+    }
+    let mut issues = Vec::new();
+    for slug in &repos {
+        for v in by_repo.get(slug).into_iter().flatten() {
             let mut issue = issue_of(slug, v);
             if let Some(agent) = v["number"]
                 .as_u64()
@@ -530,6 +595,25 @@ pub fn tool(name: &str, input: &str, agent: Option<Agent>) -> Result<String, Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_a_graphql_issue_like_a_rest_one() {
+        let node = json!({
+            "number": 7, "title": "Bug", "url": "https://github.com/o/r/issues/7", "state": "OPEN",
+            "body": "b", "createdAt": "2026-12-11T14:22:51Z", "author": { "login": "ada" },
+            "labels": { "nodes": [{ "name": "bug" }] }, "assignees": { "nodes": [{ "login": "bob" }] },
+            "comments": { "totalCount": 3 }
+        });
+        let issue = issue_of("o/r", &rest_shape(&node));
+        assert_eq!(
+            issue,
+            json!({
+                "repo": "o/r", "number": 7, "title": "Bug", "url": "https://github.com/o/r/issues/7",
+                "state": "open", "labels": ["bug"], "assignees": ["bob"], "author": "ada",
+                "created": "2026-12-11T14:22:51Z", "comments": 3, "body": "b"
+            })
+        );
+    }
 
     #[test]
     fn reads_the_repository_of_a_github_remote() {
