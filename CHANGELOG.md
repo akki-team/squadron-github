@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0 · 2026-12-14
+
+- An agent waiting for a pull request that GitHub merges by itself (auto-merge) shows as a background task instead of waiting for you (Squadron 0.91)
+
 ## 0.7.0 · 2026-12-11
 
 - The Issues panel shows the description and comments of an issue formatted as on GitHub: headings, lists, code, links and images

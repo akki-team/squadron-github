@@ -9,7 +9,7 @@ pub const FIELDS: &str = "fragment pr on PullRequest {
   commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes { __typename ... on CheckRun { status conclusion } ... on StatusContext { state } } } } } } }
   baseRefName headRefName headRefOid
   author { login }
-  updatedAt mergeable mergeStateStatus
+  updatedAt mergeable mergeStateStatus autoMergeRequest { enabledAt }
   repository { mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed }
   headRepository { deleteBranchOnMerge viewerPermission }
   baseRef { rules(first: 50) { nodes { type parameters { ... on PullRequestParameters { allowedMergeMethods } } } } }
@@ -199,6 +199,7 @@ pub fn pull_of(found: &Value, me: &str) -> Pull {
         delete_branch: delete_branch(found),
         delete_branch_settable: false,
         branch_protected: branch_protected(found),
+        auto_merge: !found["autoMergeRequest"].is_null(),
     }
 }
 
@@ -405,6 +406,14 @@ mod tests {
         assert!(!pull_of(&blocked, "").mergeable);
         let draft = json!({ "state": "OPEN", "isDraft": true, "mergeStateStatus": "CLEAN" });
         assert!(!pull_of(&draft, "").mergeable);
+    }
+
+    #[test]
+    fn tells_whether_github_merges_it_by_itself() {
+        let armed = json!({ "autoMergeRequest": { "enabledAt": "2026-12-14T10:00:00Z" } });
+        assert!(pull_of(&armed, "").auto_merge);
+        assert!(!pull_of(&json!({ "autoMergeRequest": null }), "").auto_merge);
+        assert!(!pull_of(&json!({}), "").auto_merge);
     }
 
     #[test]
