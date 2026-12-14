@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.8.0 · 2026-12-14
+
+- Un agent qui attend une pull request que GitHub fusionne seule (fusion automatique) s’affiche en tâche de fond au lieu de vous attendre (Squadron 0.91)
+
 ## 0.7.0 · 2026-12-11
 
 - Le panneau Issues affiche la description et les commentaires d’une issue mis en forme comme sur GitHub : titres, listes, code, liens et images
